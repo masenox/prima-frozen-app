@@ -14,7 +14,7 @@ input,select{width:100%;border:1px solid #d8e1dc;border-radius:10px;padding:11px
 
 .auth-wrap{max-width:460px;margin:28px auto;padding:16px}.auth-wrap .card{padding:20px}.auth-wrap h2{margin-top:0}.auth-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.accountbar{display:flex;gap:10px;align-items:center;justify-content:flex-end;padding:8px 14px;background:#e7f3ee;font-size:12px}
 
-.match-list{max-height:240px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border:1px solid #d8e1dc;border-radius:10px;margin-top:6px;background:#fff;touch-action:pan-y;position:relative}.match-option{display:block;width:100%;border:0;border-bottom:1px solid #edf1ee;background:#fff;color:var(--ink);padding:11px;text-align:left;font:inherit;font-size:13px;cursor:pointer}.match-option:active{background:var(--mint)}.match-option:last-child{border-bottom:0}
+.match-list{max-height:240px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border:1px solid #d8e1dc;border-radius:10px;margin-top:6px;background:#fff;touch-action:pan-y;position:relative}.match-option{display:block;width:100%;border:0;border-bottom:1px solid #edf1ee;background:#fff;color:var(--ink);padding:11px;text-align:left;font:inherit;font-size:13px;cursor:pointer}.match-option:active{background:var(--mint)}.match-option{position:relative;z-index:1;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:rgba(18,60,50,.18)}.match-option:last-child{border-bottom:0}
 </style></head>
 <body>
 <header><h1>Prima Frozen</h1><p>Penghitung keuntungan pesanan Shopee</p></header>
@@ -72,7 +72,12 @@ function renderLines(){
    if(ranked.length>shown.length)list.insertAdjacentHTML('beforeend',`<div class="small muted" style="padding:9px">Ketik lebih spesifik untuk menyaring ${ranked.length} hasil.</div>`);
   }
   drawOptions('');search.oninput=()=>drawOptions(search.value);
-  list.onclick=e=>{const b=e.target.closest('[data-code]');if(!b)return;let p=PRODUCTS.find(x=>x.code===b.dataset.code);if(!p)return;currentLines[i].code=p.code;currentLines[i].hpp=p.hpp;aliases[norm(currentLines[i].name)]=p.code;localStorage.setItem('pf_aliases',JSON.stringify(aliases));renderLines();};
+  const chooseProduct=(code)=>{const p=PRODUCTS.find(x=>x.code===code);if(!p||!currentLines[i])return;currentLines[i].code=p.code;currentLines[i].hpp=Number(p.hpp);aliases[norm(currentLines[i].name)]=p.code;try{localStorage.setItem('pf_aliases',JSON.stringify(aliases));}catch(err){}renderLines();};
+  // Android WebView/Chrome touch reliability: handle pointerup and click, with a guard against double selection.
+  let lastChosenAt=0;
+  const handleProductActivation=e=>{const b=e.target.closest('button[data-code]');if(!b||!list.contains(b))return;e.preventDefault();e.stopPropagation();const now=Date.now();if(now-lastChosenAt<450)return;lastChosenAt=now;chooseProduct(b.dataset.code);};
+  list.addEventListener('pointerup',e=>{if(e.pointerType==='touch'||e.pointerType==='pen')handleProductActivation(e);},{passive:false});
+  list.addEventListener('click',handleProductActivation);
  });
  box.querySelectorAll('[data-name]').forEach(e=>e.oninput=()=>{currentLines[+e.dataset.name].name=e.value;});
  box.querySelectorAll('[data-qty]').forEach(e=>e.oninput=()=>{currentLines[+e.dataset.qty].qty=Math.max(1,Number(e.value)||1);renderProfitPreview();});
