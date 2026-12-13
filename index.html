@@ -13,6 +13,8 @@ input,select{width:100%;border:1px solid #d8e1dc;border-radius:10px;padding:11px
 @media(max-width:520px){.grid{grid-template-columns:1fr 1fr}main{padding:10px}.card{padding:13px}}
 
 .auth-wrap{max-width:460px;margin:28px auto;padding:16px}.auth-wrap .card{padding:20px}.auth-wrap h2{margin-top:0}.auth-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.accountbar{display:flex;gap:10px;align-items:center;justify-content:flex-end;padding:8px 14px;background:#e7f3ee;font-size:12px}
+
+.match-list{max-height:240px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border:1px solid #d8e1dc;border-radius:10px;margin-top:6px;background:#fff;touch-action:pan-y;position:relative}.match-option{display:block;width:100%;border:0;border-bottom:1px solid #edf1ee;background:#fff;color:var(--ink);padding:11px;text-align:left;font:inherit;font-size:13px;cursor:pointer}.match-option:active{background:var(--mint)}.match-option:last-child{border-bottom:0}
 </style></head>
 <body>
 <header><h1>Prima Frozen</h1><p>Penghitung keuntungan pesanan Shopee</p></header>
@@ -55,13 +57,28 @@ function setTab(name){document.querySelectorAll('section').forEach(s=>s.classLis
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 function score(a,b){let A=norm(a),B=norm(b);if(!A||!B)return 0;if(A===B)return 1;let at=new Set(A.match(/[a-z]+|\\d+/g)||[]),bt=new Set(B.match(/[a-z]+|\\d+/g)||[]);let inter=[...at].filter(x=>bt.has(x)).length;let dice=2*inter/(at.size+bt.size||1);let contain=A.includes(B)||B.includes(A)?0.12:0;return Math.min(0.99,dice+contain);}
 function matchProduct(name){let key=norm(name);if(aliases[key])return {p:PRODUCTS.find(p=>p.code===aliases[key]),score:1,alias:true};let ranked=PRODUCTS.map(p=>({p,score:score(name,p.name)})).sort((a,b)=>b.score-a.score);return ranked[0]||null;}
-function renderLines(){const box=document.getElementById('lines');box.innerHTML='';currentLines.forEach((l,i)=>{let best=matchProduct(l.name);let opts=PRODUCTS.map(p=>({p,s:score(l.name,p.name)})).sort((a,b)=>b.s-a.s).slice(0,6);if(l.code&&!opts.some(o=>o.p.code===l.code)){const selected=PRODUCTS.find(p=>p.code===l.code);if(selected)opts.unshift({p:selected,s:1});}let exact=best&&best.score>=.72;let div=document.createElement('div');div.className='product';div.innerHTML=`<label>Nama dari screenshot</label><input data-name="${i}" value="${esc(l.name)}"><div class="grid"><div><label>Jumlah</label><input data-qty="${i}" type="number" min="1" value="${l.qty||1}"></div><div><label>Harga baris (opsional)</label><input data-price="${i}" inputmode="numeric" value="${l.price||''}" placeholder="Rp"></div></div><label>Cocokkan dengan database</label><select data-match="${i}"><option value="">-- Pilih produk --</option>${opts.map(o=>`<option value="${o.p.code}" ${l.code===o.p.code?'selected':''}>${esc(o.p.name)} • ${o.p.code} • HPP ${money(o.p.hpp)} (${Math.round(o.s*100)}%)</option>`).join('')}</select><div class="small" style="margin-top:6px">${(()=>{const selected=PRODUCTS.find(p=>p.code===l.code);return selected?`<span class="tag warn">Produk dipilih • periksa</span> HPP database ${money(selected.hpp)}`:(best&&best.p?`<span class="tag ${exact?'':'warn'}">${exact?'Kandidat kuat':'Perlu konfirmasi'}</span> Kandidat HPP ${money(best.p.hpp)}`:'<span class="tag bad">Belum cocok</span>')})()}</div><button class="btn warn small" data-remove="${i}" style="margin-top:8px;padding:7px 10px">Hapus baris</button>`;box.appendChild(div);});
-box.querySelectorAll('[data-name]').forEach(e=>e.oninput=()=>currentLines[+e.dataset.name].name=e.value);
-box.querySelectorAll('[data-qty]').forEach(e=>e.oninput=()=>{currentLines[+e.dataset.qty].qty=Math.max(1,Number(e.value)||1);renderProfitPreview();});
-box.querySelectorAll('[data-price]').forEach(e=>e.oninput=()=>currentLines[+e.dataset.price].price=parseMoney(e.value));
-box.querySelectorAll('[data-match]').forEach(e=>e.onchange=()=>{let i=+e.dataset.match, p=PRODUCTS.find(p=>p.code===e.value);currentLines[i].code=p?p.code:'';currentLines[i].hpp=p?p.hpp:null; if(p){aliases[norm(currentLines[i].name)]=p.code;localStorage.setItem('pf_aliases',JSON.stringify(aliases));}renderLines();});
-box.querySelectorAll('[data-remove]').forEach(e=>e.onclick=()=>{currentLines.splice(+e.dataset.remove,1);renderLines();});
-renderProfitPreview();
+function renderLines(){
+ const box=document.getElementById('lines');box.innerHTML='';
+ currentLines.forEach((l,i)=>{
+  let best=matchProduct(l.name), selected=PRODUCTS.find(p=>p.code===l.code);
+  let div=document.createElement('div');div.className='product';
+  div.innerHTML=`<label>Nama dari screenshot</label><input data-name="${i}" value="${esc(l.name)}"><div class="grid"><div><label>Jumlah</label><input data-qty="${i}" type="number" min="1" value="${l.qty||1}"></div><div><label>Harga baris (opsional)</label><input data-price="${i}" inputmode="numeric" value="${l.price||''}" placeholder="Rp"></div></div><label>Cari dan pilih produk database</label><input data-product-search="${i}" placeholder="Ketik nama atau kode produk..." autocomplete="off"><div class="match-list" data-product-list="${i}" role="listbox" aria-label="Hasil produk"></div><div class="small" data-product-status="${i}" style="margin-top:6px">${selected?`<span class="tag warn">Produk dipilih • periksa</span> ${esc(selected.name)} — HPP database ${money(selected.hpp)}`:(best&&best.p?`<span class="tag warn">Kandidat otomatis</span> ${esc(best.p.name)} — HPP ${money(best.p.hpp)}. Tetap pilih untuk konfirmasi.`:'<span class="tag bad">Belum cocok</span> Pilih produk dari daftar.')}</div><button class="btn warn small" data-remove="${i}" style="margin-top:8px;padding:7px 10px">Hapus baris</button>`;
+  box.appendChild(div);
+  const search=div.querySelector('[data-product-search]'), list=div.querySelector('[data-product-list]');
+  function drawOptions(q){
+   let ranked=PRODUCTS.filter(p=>!q||norm(p.name+' '+p.code).includes(norm(q))).map(p=>({p,s:score(l.name,p.name)})).sort((a,b)=>b.s-a.s);
+   let shown=ranked.slice(0,100);
+   list.innerHTML=shown.map(o=>`<button type="button" class="match-option" data-choose="${i}" data-code="${o.p.code}"><b>${esc(o.p.name)}</b><br><span class="muted">${o.p.code} • HPP ${money(o.p.hpp)}</span></button>`).join('')||'<div class="small muted" style="padding:12px">Produk tidak ditemukan.</div>';
+   if(ranked.length>shown.length)list.insertAdjacentHTML('beforeend',`<div class="small muted" style="padding:9px">Ketik lebih spesifik untuk menyaring ${ranked.length} hasil.</div>`);
+  }
+  drawOptions('');search.oninput=()=>drawOptions(search.value);
+  list.onclick=e=>{const b=e.target.closest('[data-code]');if(!b)return;let p=PRODUCTS.find(x=>x.code===b.dataset.code);if(!p)return;currentLines[i].code=p.code;currentLines[i].hpp=p.hpp;aliases[norm(currentLines[i].name)]=p.code;localStorage.setItem('pf_aliases',JSON.stringify(aliases));renderLines();};
+ });
+ box.querySelectorAll('[data-name]').forEach(e=>e.oninput=()=>{currentLines[+e.dataset.name].name=e.value;});
+ box.querySelectorAll('[data-qty]').forEach(e=>e.oninput=()=>{currentLines[+e.dataset.qty].qty=Math.max(1,Number(e.value)||1);renderProfitPreview();});
+ box.querySelectorAll('[data-price]').forEach(e=>e.oninput=()=>currentLines[+e.dataset.price].price=parseMoney(e.value));
+ box.querySelectorAll('[data-remove]').forEach(e=>e.onclick=()=>{currentLines.splice(+e.dataset.remove,1);renderLines();});
+ renderProfitPreview();
 }
 function renderProfitPreview(){const income=parseMoney(document.getElementById('income').value);let hpp=0,missing=0;currentLines.forEach(l=>{const p=PRODUCTS.find(p=>p.code===l.code);if(!p||p.hpp===null||p.hpp===undefined){missing++;}else{hpp+=Number(p.hpp)*(Number(l.qty)||1);}});document.getElementById('pvIncome').textContent=money(income);document.getElementById('pvHpp').textContent=money(hpp);document.getElementById('pvProfit').textContent=money(income-hpp);document.getElementById('pvNote').textContent=missing?`${missing} produk belum dicocokkan. Keuntungan belum final.`:'Semua produk sudah memiliki HPP database. Periksa sebelum menyimpan.';document.getElementById('pvProfit').className=missing?'bad':'good';}
 document.getElementById('income').addEventListener('input',renderProfitPreview);
