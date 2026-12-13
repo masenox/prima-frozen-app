@@ -62,22 +62,24 @@ function renderLines(){
  currentLines.forEach((l,i)=>{
   let best=matchProduct(l.name), selected=PRODUCTS.find(p=>p.code===l.code);
   let div=document.createElement('div');div.className='product';
-  div.innerHTML=`<label>Nama dari screenshot</label><input data-name="${i}" value="${esc(l.name)}"><div class="grid"><div><label>Jumlah</label><input data-qty="${i}" type="number" min="1" value="${l.qty||1}"></div><div><label>Harga baris (opsional)</label><input data-price="${i}" inputmode="numeric" value="${l.price||''}" placeholder="Rp"></div></div><label>Cari dan pilih produk database</label><input data-product-search="${i}" placeholder="Ketik nama atau kode produk..." autocomplete="off"><div class="match-list" data-product-list="${i}" role="listbox" aria-label="Hasil produk"></div><div class="small" data-product-status="${i}" style="margin-top:6px">${selected?`<span class="tag warn">Produk dipilih • periksa</span> ${esc(selected.name)} — HPP database ${money(selected.hpp)}`:(best&&best.p?`<span class="tag warn">Kandidat otomatis</span> ${esc(best.p.name)} — HPP ${money(best.p.hpp)}. Tetap pilih untuk konfirmasi.`:'<span class="tag bad">Belum cocok</span> Pilih produk dari daftar.')}</div><button class="btn warn small" data-remove="${i}" style="margin-top:8px;padding:7px 10px">Hapus baris</button>`;
+  div.innerHTML=`<label>Nama dari screenshot</label><input data-name="${i}" value="${esc(l.name)}"><div class="grid"><div><label>Jumlah</label><input data-qty="${i}" type="number" min="1" value="${l.qty||1}"></div><div><label>Harga baris (opsional)</label><input data-price="${i}" inputmode="numeric" value="${l.price||''}" placeholder="Rp"></div></div>
+  <div class="small" data-product-status="${i}" style="margin-top:8px">${selected?`<span class="tag">Produk dipilih</span><br><b>${esc(selected.name)}</b><br><span class="muted">${selected.code} • HPP database ${money(selected.hpp)}</span>`:(best&&best.p?`<span class="tag warn">Kandidat otomatis — perlu konfirmasi</span><br><b>${esc(best.p.name)}</b><br><span class="muted">${best.p.code} • HPP ${money(best.p.hpp)}</span>`:'<span class="tag bad">Belum cocok</span> Pilih produk dari database.')}</div>
+  <button type="button" class="btn secondary small" data-open-picker="${i}" style="margin-top:9px;padding:9px 12px">${selected?'Cari / Ganti Produk':'Pilih Produk'}</button>
+  <div class="hidden" data-picker="${i}" style="margin-top:8px"><input data-product-search="${i}" placeholder="Ketik nama atau kode produk..." autocomplete="off"><div class="match-list" data-product-list="${i}" role="listbox" aria-label="Hasil produk"></div><button type="button" class="btn secondary small" data-close-picker="${i}" style="margin-top:7px;padding:7px 10px">Tutup daftar</button></div>
+  <button class="btn warn small" data-remove="${i}" style="margin-top:8px;padding:7px 10px">Hapus baris</button>`;
   box.appendChild(div);
-  const search=div.querySelector('[data-product-search]'), list=div.querySelector('[data-product-list]');
+  const picker=div.querySelector('[data-picker]'), search=div.querySelector('[data-product-search]'), list=div.querySelector('[data-product-list]');
   function drawOptions(q){
    let ranked=PRODUCTS.filter(p=>!q||norm(p.name+' '+p.code).includes(norm(q))).map(p=>({p,s:score(l.name,p.name)})).sort((a,b)=>b.s-a.s);
    let shown=ranked.slice(0,100);
-   list.innerHTML=shown.map(o=>`<button type="button" class="match-option" data-choose="${i}" data-code="${o.p.code}"><b>${esc(o.p.name)}</b><br><span class="muted">${o.p.code} • HPP ${money(o.p.hpp)}</span></button>`).join('')||'<div class="small muted" style="padding:12px">Produk tidak ditemukan.</div>';
+   list.innerHTML=shown.map(o=>`<button type="button" class="match-option" data-code="${o.p.code}"><b>${esc(o.p.name)}</b><br><span class="muted">${o.p.code} • HPP ${money(o.p.hpp)}</span></button>`).join('')||'<div class="small muted" style="padding:12px">Produk tidak ditemukan.</div>';
    if(ranked.length>shown.length)list.insertAdjacentHTML('beforeend',`<div class="small muted" style="padding:9px">Ketik lebih spesifik untuk menyaring ${ranked.length} hasil.</div>`);
   }
-  drawOptions('');search.oninput=()=>drawOptions(search.value);
-  const chooseProduct=(code)=>{const p=PRODUCTS.find(x=>x.code===code);if(!p||!currentLines[i])return;currentLines[i].code=p.code;currentLines[i].hpp=Number(p.hpp);aliases[norm(currentLines[i].name)]=p.code;try{localStorage.setItem('pf_aliases',JSON.stringify(aliases));}catch(err){}renderLines();};
-  // Android WebView/Chrome touch reliability: handle pointerup and click, with a guard against double selection.
-  let lastChosenAt=0;
-  const handleProductActivation=e=>{const b=e.target.closest('button[data-code]');if(!b||!list.contains(b))return;e.preventDefault();e.stopPropagation();const now=Date.now();if(now-lastChosenAt<450)return;lastChosenAt=now;chooseProduct(b.dataset.code);};
-  list.addEventListener('pointerup',e=>{if(e.pointerType==='touch'||e.pointerType==='pen')handleProductActivation(e);},{passive:false});
-  list.addEventListener('click',handleProductActivation);
+  drawOptions('');
+  div.querySelector('[data-open-picker]').onclick=()=>{picker.classList.remove('hidden');search.focus();};
+  div.querySelector('[data-close-picker]').onclick=()=>picker.classList.add('hidden');
+  search.oninput=()=>drawOptions(search.value);
+  list.addEventListener('click',e=>{const b=e.target.closest('button[data-code]');if(!b)return;e.preventDefault();e.stopPropagation();const p=PRODUCTS.find(x=>x.code===b.dataset.code);if(!p||!currentLines[i])return;currentLines[i].code=p.code;currentLines[i].hpp=Number(p.hpp);aliases[norm(currentLines[i].name)]=p.code;try{localStorage.setItem('pf_aliases',JSON.stringify(aliases));}catch(err){}renderLines();});
  });
  box.querySelectorAll('[data-name]').forEach(e=>e.oninput=()=>{currentLines[+e.dataset.name].name=e.value;});
  box.querySelectorAll('[data-qty]').forEach(e=>e.oninput=()=>{currentLines[+e.dataset.qty].qty=Math.max(1,Number(e.value)||1);renderProfitPreview();});
