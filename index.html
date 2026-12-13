@@ -65,7 +65,7 @@ function renderLines(){
   div.innerHTML=`<label>Nama dari screenshot</label><input data-name="${i}" value="${esc(l.name)}"><div class="grid"><div><label>Jumlah</label><input data-qty="${i}" type="number" min="1" value="${l.qty||1}"></div><div><label>Harga baris (opsional)</label><input data-price="${i}" inputmode="numeric" value="${l.price||''}" placeholder="Rp"></div></div>
   <div class="small" data-product-status="${i}" style="margin-top:8px">${selected?`<span class="tag">Produk dipilih</span><br><b>${esc(selected.name)}</b><br><span class="muted">${selected.code} • HPP database ${money(selected.hpp)}</span>`:(best&&best.p?`<span class="tag warn">Kandidat otomatis — perlu konfirmasi</span><br><b>${esc(best.p.name)}</b><br><span class="muted">${best.p.code} • HPP ${money(best.p.hpp)}</span>`:'<span class="tag bad">Belum cocok</span> Pilih produk dari database.')}</div>
   <button type="button" class="btn secondary small" data-open-picker="${i}" style="margin-top:9px;padding:9px 12px">${selected?'Cari / Ganti Produk':'Pilih Produk'}</button>
-  <div class="hidden" data-picker="${i}" style="margin-top:8px"><input data-product-search="${i}" placeholder="Ketik nama atau kode produk..." autocomplete="off"><div class="match-list" data-product-list="${i}" role="listbox" aria-label="Hasil produk"></div><button type="button" class="btn secondary small" data-close-picker="${i}" style="margin-top:7px;padding:7px 10px">Tutup daftar</button></div>
+  <div class="hidden" data-picker="${i}" hidden style="display:none!important;margin-top:8px"><input data-product-search="${i}" placeholder="Ketik nama atau kode produk..." autocomplete="off"><div class="match-list" data-product-list="${i}" role="listbox" aria-label="Hasil produk"></div><button type="button" class="btn secondary small" data-close-picker="${i}" style="margin-top:7px;padding:7px 10px">Tutup daftar</button></div>
   <button class="btn warn small" data-remove="${i}" style="margin-top:8px;padding:7px 10px">Hapus baris</button>`;
   box.appendChild(div);
   const picker=div.querySelector('[data-picker]'), search=div.querySelector('[data-product-search]'), list=div.querySelector('[data-product-list]');
@@ -76,10 +76,10 @@ function renderLines(){
    if(ranked.length>shown.length)list.insertAdjacentHTML('beforeend',`<div class="small muted" style="padding:9px">Ketik lebih spesifik untuk menyaring ${ranked.length} hasil.</div>`);
   }
   drawOptions('');
-  div.querySelector('[data-open-picker]').onclick=()=>{picker.classList.remove('hidden');search.focus();};
-  div.querySelector('[data-close-picker]').onclick=()=>picker.classList.add('hidden');
+  div.querySelector('[data-open-picker]').onclick=()=>{picker.hidden=false;picker.style.setProperty('display','block','important');picker.classList.remove('hidden');search.focus();};
+  div.querySelector('[data-close-picker]').onclick=()=>{picker.hidden=true;picker.style.setProperty('display','none','important');picker.classList.add('hidden');};
   search.oninput=()=>drawOptions(search.value);
-  list.addEventListener('click',e=>{const b=e.target.closest('button[data-code]');if(!b)return;e.preventDefault();e.stopPropagation();const p=PRODUCTS.find(x=>x.code===b.dataset.code);if(!p||!currentLines[i])return;currentLines[i].code=p.code;currentLines[i].hpp=Number(p.hpp);aliases[norm(currentLines[i].name)]=p.code;try{localStorage.setItem('pf_aliases',JSON.stringify(aliases));}catch(err){}renderLines();});
+  list.addEventListener('click',e=>{const b=e.target.closest('button[data-code]');if(!b)return;e.preventDefault();e.stopPropagation();const p=PRODUCTS.find(x=>x.code===b.dataset.code);if(!p||!currentLines[i])return;currentLines[i].code=p.code;currentLines[i].hpp=Number(p.hpp);aliases[norm(currentLines[i].name)]=p.code;try{localStorage.setItem('pf_aliases',JSON.stringify(aliases));}catch(err){}picker.hidden=true;picker.style.setProperty('display','none','important');picker.classList.add('hidden');renderLines();});
  });
  box.querySelectorAll('[data-name]').forEach(e=>e.oninput=()=>{currentLines[+e.dataset.name].name=e.value;});
  box.querySelectorAll('[data-qty]').forEach(e=>e.oninput=()=>{currentLines[+e.dataset.qty].qty=Math.max(1,Number(e.value)||1);renderProfitPreview();});
